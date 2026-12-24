@@ -39,6 +39,7 @@ async function setup() {
         author TEXT NOT NULL, category TEXT NOT NULL)`;
     await sql`CREATE TABLE IF NOT EXISTS loans (id SERIAL PRIMARY KEY, book_id INT NOT NULL,
         user_id INT NOT NULL, borrowed_at TIMESTAMPTZ DEFAULT now(), returned_at TIMESTAMPTZ)`;
+    await sql`ALTER TABLE loans ADD COLUMN IF NOT EXISTS start_date DATE, ADD COLUMN IF NOT EXISTS due_date DATE`;
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_loan ON loans (book_id) WHERE returned_at IS NULL`;
     await sql`ALTER TABLE books ADD COLUMN IF NOT EXISTS image_urls JSONB NOT NULL DEFAULT '[]'`;
     await sql`ALTER TABLE books ADD COLUMN IF NOT EXISTS detail JSONB NOT NULL DEFAULT '{}'`;
@@ -75,8 +76,8 @@ export default async function handler(req, res) {
             const day = "YYYY-MM-DD";
             const rows = await sql`SELECT l.id, l.book_id, l.user_id AS member_id, u.name AS member_name,
                 b.title AS book_title,
-                to_char(l.borrowed_at AT TIME ZONE 'Asia/Bangkok', ${day}) AS borrow_date,
-                to_char((l.borrowed_at + interval '7 days') AT TIME ZONE 'Asia/Bangkok', ${day}) AS due_date,
+                to_char(COALESCE(l.start_date, (l.borrowed_at AT TIME ZONE 'Asia/Bangkok')::date), ${day}) AS borrow_date,
+                to_char(COALESCE(l.due_date, (l.borrowed_at AT TIME ZONE 'Asia/Bangkok')::date + 7), ${day}) AS due_date,
                 to_char(l.returned_at AT TIME ZONE 'Asia/Bangkok', ${day}) AS return_date,
                 CASE WHEN l.returned_at IS NULL THEN 'กำลังยืม' ELSE 'คืนแล้ว' END AS status
                 FROM loans l JOIN users u ON u.id = l.user_id
@@ -109,8 +110,14 @@ export default async function handler(req, res) {
         if (!user) return fail("กรุณาเข้าสู่ระบบใหม่", 401);
 
         if (b.action === "borrow" && user.role === "member") {
-            const r = await sql`INSERT INTO loans (book_id, user_id)
-                SELECT id, ${user.id} FROM books WHERE id = ${Number(b.bookId)}
+            const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+            const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
+                && new Date(v).toISOString().startsWith(v);
+            const days = (Date.parse(b.due) - Date.parse(b.start)) / 864e5;
+            if (!isDate(b.start) || !isDate(b.due) || b.start < today || days < 0 || days > 30)
+                return fail("วันที่ยืมหรือวันคืนไม่ถูกต้อง");
+            const r = await sql`INSERT INTO loans (book_id, user_id, start_date, due_date)
+                SELECT id, ${user.id}, ${b.start}::date, ${b.due}::date FROM books WHERE id = ${Number(b.bookId)}
                 ON CONFLICT DO NOTHING RETURNING id`;
             return r.length ? res.json({}) : fail("หนังสือเล่มนี้ไม่ว่าง");
         }
