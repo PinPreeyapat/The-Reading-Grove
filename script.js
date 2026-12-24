@@ -1,6 +1,8 @@
+
 // =================================
 // THE READING GROVE - SUPABASE
 // =================================
+
 
 // 1. ตั้งค่าการเชื่อมต่อ Supabase
 const SUPABASE_URL = "https://dnistynhagsftyxkxkwr.supabase.co";
@@ -10,7 +12,6 @@ const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 
-
 // 2. ข้อมูลที่ใช้ในเว็บไซต์
 let books = [];
 let loans = [];
@@ -18,18 +19,21 @@ let members = [];
 let currentUser = null;
 
 
-// 3. รูปภาพหนังสือ
-const bookCovers = {
-    "วินนีเดอะพูห์ (re-newed)": [
-        "./รูปภาพ/เดอะพูห์1.jpg",
-        "./รูปภาพ/เดอะพูห์2.jpg"
-    ]
-};
+// 3. รูปภาพหนังสือจาก Supabase
+// ดึง URL จากคอลัมน์ image_urls ในตาราง books
 
 function getBookImages(book) {
-    const images = bookCovers[book.title] || [];
-    return (Array.isArray(images) ? images : [images])
-        .filter(url => url && !url.startsWith("ใส่ลิงก์"));
+    if (!book || !book.image_urls) return [];
+
+    const images = Array.isArray(book.image_urls)
+        ? book.image_urls
+        : [book.image_urls];
+
+    return images.filter(url =>
+        typeof url === "string" &&
+        url.trim() !== "" &&
+        url.startsWith("http")
+    );
 }
 
 function getBookCover(book) {
@@ -59,6 +63,7 @@ const bookDetails = {
         pages: "ประมาณ 320 หน้า",
         summary: "หนังสือเกี่ยวกับการสร้างนิสัยที่ดีและการปรับเปลี่ยนพฤติกรรมทีละเล็กทีละน้อย โดยอธิบายว่าการเปลี่ยนแปลงเล็ก ๆ ที่ทำอย่างสม่ำเสมอสามารถนำไปสู่ผลลัพธ์ที่ยิ่งใหญ่ได้"
     },
+
     "วินนีเดอะพูห์ (re-newed)": {
         publication: "ค.ศ. 1926 (ฉบับต้นฉบับ)",
         publisher: "Methuen",
@@ -66,6 +71,7 @@ const bookDetails = {
         pages: "ขึ้นอยู่กับฉบับพิมพ์",
         summary: "เรื่องราวการผจญภัยของหมีพูห์และเพื่อน ๆ ในป่าร้อยเอเคอร์ ถ่ายทอดมิตรภาพ ความอบอุ่น และความสนุกสนานผ่านเหตุการณ์ต่าง ๆ ในชีวิตประจำวัน"
     },
+
     "The Psychology of Money": {
         publication: "ค.ศ. 2020",
         publisher: "Harriman House",
@@ -73,6 +79,7 @@ const bookDetails = {
         pages: "ประมาณ 256 หน้า",
         summary: "หนังสือที่นำเสนอแนวคิดเกี่ยวกับจิตวิทยาการเงิน การออม การลงทุน และพฤติกรรมของมนุษย์ในการตัดสินใจเรื่องเงิน"
     },
+
     "Ikigai": {
         publication: "ค.ศ. 2016",
         publisher: "ฉบับพิมพ์ภาษาอังกฤษมีหลายสำนักพิมพ์",
@@ -80,6 +87,7 @@ const bookDetails = {
         pages: "ขึ้นอยู่กับฉบับพิมพ์",
         summary: "หนังสือที่นำเสนอแนวคิดอิคิไกของญี่ปุ่น ซึ่งเกี่ยวข้องกับการค้นหาความหมายและเหตุผลในการใช้ชีวิต"
     },
+
     "The Little Prince": {
         publication: "ค.ศ. 1943",
         publisher: "Reynal & Hitchcock",
@@ -87,6 +95,7 @@ const bookDetails = {
         pages: "ขึ้นอยู่กับฉบับพิมพ์",
         summary: "วรรณกรรมที่เล่าเรื่องราวของเจ้าชายน้อยที่ออกเดินทางไปยังสถานที่ต่าง ๆ และได้เรียนรู้เกี่ยวกับมิตรภาพ ความรัก และคุณค่าของชีวิต"
     },
+
     "โลกของโซฟี": {
         publication: "ค.ศ. 1991",
         publisher: "Aschehoug",
@@ -94,6 +103,7 @@ const bookDetails = {
         pages: "ขึ้นอยู่กับฉบับพิมพ์",
         summary: "นวนิยายที่พาผู้อ่านเรียนรู้ประวัติศาสตร์ปรัชญาผ่านเรื่องราวของเด็กสาวชื่อโซฟี"
     },
+
     "ความสุขโดยสังเกต": {
         publication: "ตรวจสอบตามฉบับที่ห้องสมุดจัดเก็บ",
         publisher: "ตรวจสอบตามฉบับพิมพ์",
@@ -105,6 +115,7 @@ const bookDetails = {
 
 
 // 5. ฟังก์ชันทั่วไป
+
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;",
@@ -134,14 +145,19 @@ function formatDate(date) {
 
 function isBorrowed(bookId) {
     return loans.some(loan =>
-        loan.book_id === bookId && loan.status === "กำลังยืม"
+        String(loan.book_id) === String(bookId) &&
+        loan.status === "กำลังยืม"
     );
 }
 
 
 // 6. โหลดข้อมูลผู้ใช้ที่เข้าสู่ระบบ
+
 async function loadCurrentUser() {
-    const { data: { user }, error } = await db.auth.getUser();
+    const {
+        data: { user },
+        error
+    } = await db.auth.getUser();
 
     if (error) throw error;
 
@@ -154,9 +170,21 @@ async function loadCurrentUser() {
         .from("profiles")
         .select("id, full_name, email, role")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
     if (profileError) throw profileError;
+
+    // กรณีบัญชี Authentication ไม่มีข้อมูลใน profiles
+    if (!profile) {
+        currentUser = null;
+
+        console.warn(
+            "ไม่พบข้อมูลสมาชิกในตาราง profiles:",
+            user.id
+        );
+
+        return;
+    }
 
     currentUser = {
         id: profile.id,
@@ -168,16 +196,19 @@ async function loadCurrentUser() {
 
 
 // 7. โหลดข้อมูลจาก Supabase
+
 async function loadAllData() {
-    // โหลดหนังสือ
+
+    // โหลดข้อมูลหนังสือและรูปภาพ
     const { data: bookData, error: bookError } = await db
         .from("books")
-        .select("id, title, author, category")
+        .select("id, title, author, category, image_urls")
         .order("id", { ascending: true });
 
     if (bookError) throw bookError;
 
     books = bookData || [];
+
 
     // โหลดรายการยืม-คืน
     if (currentUser) {
@@ -190,16 +221,19 @@ async function loadAllData() {
             loanQuery = loanQuery.eq("member_id", currentUser.id);
         }
 
-        const { data: loanData, error: loanError } = await loanQuery;
+        const { data: loanData, error: loanError } =
+            await loanQuery;
 
         if (loanError) throw loanError;
 
         loans = loanData || [];
+
     } else {
         loans = [];
     }
 
-    // โหลดสมาชิกเฉพาะผู้ดูแล
+
+    // โหลดสมาชิกเฉพาะผู้ดูแลระบบ
     if (currentUser?.role === "admin") {
         const { data: memberData, error: memberError } = await db
             .from("profiles")
@@ -209,6 +243,7 @@ async function loadAllData() {
         if (memberError) throw memberError;
 
         members = memberData || [];
+
     } else {
         members = [];
     }
@@ -216,35 +251,56 @@ async function loadAllData() {
 
 
 // 8. แสดงสถานะบัญชีบนเมนู
+
 function updateHeader() {
     const area = document.getElementById("headerAccount");
     if (!area) return;
 
     if (!currentUser) {
         area.innerHTML = `
-            <button class="btn-outline" onclick="showPage('login')">เข้าสู่ระบบ</button>
-            <button class="btn-primary" onclick="showPage('register')">สมัครสมาชิก</button>
+            <button class="btn-outline"
+                onclick="showPage('login')">
+                เข้าสู่ระบบ
+            </button>
+
+            <button class="btn-primary"
+                onclick="showPage('register')">
+                สมัครสมาชิก
+            </button>
         `;
         return;
     }
 
     area.innerHTML = `
-        <span class="user-label">${escapeHTML(currentUser.name)}</span>
-        <button class="btn-outline" onclick="logout()">ออกจากระบบ</button>
+        <span class="user-label">
+            ${escapeHTML(currentUser.name)}
+        </span>
+
+        <button class="btn-outline"
+            onclick="logout()">
+            ออกจากระบบ
+        </button>
     `;
 }
 
 
 // 9. เปลี่ยนหน้าเว็บไซต์
+
 function showPage(pageId) {
     document.querySelectorAll(".page").forEach(page => {
         page.classList.remove("active");
     });
 
     const selectedPage = document.getElementById(pageId);
-    if (selectedPage) selectedPage.classList.add("active");
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (selectedPage) {
+        selectedPage.classList.add("active");
+    }
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 
     if (pageId === "books") renderBooks();
     if (pageId === "borrow") renderBorrow();
@@ -257,6 +313,7 @@ function showPage(pageId) {
 
 
 // 10. ตรวจสอบสิทธิ์
+
 function requireMember() {
     if (!currentUser) {
         notify("กรุณาเข้าสู่ระบบก่อนใช้งาน");
@@ -283,11 +340,13 @@ function requireAdmin() {
 
 
 // 11. สมัครสมาชิก
+
 async function registerMember(event) {
     event.preventDefault();
 
     const name = document.getElementById("regName").value.trim();
-    const email = document.getElementById("regEmail").value.trim().toLowerCase();
+    const email = document.getElementById("regEmail")
+        .value.trim().toLowerCase();
     const password = document.getElementById("regPassword").value;
 
     if (!name || !email || !password) {
@@ -313,25 +372,30 @@ async function registerMember(event) {
         if (data.session) {
             await loadCurrentUser();
             await loadAllData();
+
             updateHeader();
             notify("สมัครสมาชิกสำเร็จ");
             showPage("home");
+
         } else {
             notify("สมัครสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี");
             showPage("login");
         }
+
     } catch (error) {
-        console.error(error);
+        console.error("Register Error:", error);
         notify("สมัครสมาชิกไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 12. เข้าสู่ระบบ
+
 async function loginMember(event) {
     event.preventDefault();
 
-    const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+    const email = document.getElementById("loginEmail")
+        .value.trim().toLowerCase();
     const password = document.getElementById("loginPassword").value;
 
     try {
@@ -343,24 +407,37 @@ async function loginMember(event) {
         if (error) throw error;
 
         await loadCurrentUser();
+
+        if (!currentUser) {
+            throw new Error(
+                "ไม่พบข้อมูลบัญชีในตาราง profiles กรุณาตรวจสอบข้อมูลสมาชิกใน Supabase"
+            );
+        }
+
         await loadAllData();
 
         event.target.reset();
         updateHeader();
 
         notify("เข้าสู่ระบบสำเร็จ");
-        showPage(currentUser.role === "admin" ? "admin" : "home");
+
+        showPage(
+            currentUser.role === "admin" ? "admin" : "home"
+        );
+
     } catch (error) {
-        console.error(error);
+        console.error("Login Error:", error);
         notify("เข้าสู่ระบบไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 13. ออกจากระบบ
+
 async function logout() {
     try {
         const { error } = await db.auth.signOut();
+
         if (error) throw error;
 
         currentUser = null;
@@ -368,30 +445,38 @@ async function logout() {
         loans = [];
         members = [];
 
+        await loadAllData();
+
         updateHeader();
         notify("ออกจากระบบแล้ว");
+
         showPage("home");
-        await loadAllData();
         renderBooks();
+
     } catch (error) {
-        console.error(error);
-        notify("ออกจากระบบไม่สำเร็จ");
+        console.error("Logout Error:", error);
+        notify("ออกจากระบบไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 14. แสดงรายการหนังสือ
+
 function renderBooks() {
     const container = document.getElementById("bookList");
     const searchInput = document.getElementById("bookSearch");
 
     if (!container) return;
 
-    const keyword = (searchInput?.value || "").trim().toLowerCase();
+    const keyword = (searchInput?.value || "")
+        .trim()
+        .toLowerCase();
 
     const filtered = books.filter(book =>
         [book.title, book.author, book.category]
-            .some(value => String(value).toLowerCase().includes(keyword))
+            .some(value =>
+                String(value ?? "").toLowerCase().includes(keyword)
+            )
     );
 
     if (filtered.length === 0) {
@@ -405,27 +490,43 @@ function renderBooks() {
 
         return `
             <div class="book-card clickable"
-                 onclick="showBookDetail(${book.id})"
-                 title="คลิกเพื่อดูรายละเอียดหนังสือ">
+                onclick="showBookDetail(${Number(book.id)})"
+                title="คลิกเพื่อดูรายละเอียดหนังสือ">
 
                 <div class="book-cover">
                     ${
                         cover
-                            ? `<img src="${escapeHTML(cover)}"
-                                alt="ปกหนังสือ ${escapeHTML(book.title)}"
-                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                               <div class="cover-fallback" style="display:none;">📖</div>`
+                            ? `
+                                <img
+                                    src="${escapeHTML(cover)}"
+                                    alt="ปกหนังสือ ${escapeHTML(book.title)}"
+                                    onerror="
+                                        this.style.display='none';
+                                        this.nextElementSibling.style.display='flex';
+                                    "
+                                >
+                                <div class="cover-fallback"
+                                    style="display:none;">📖</div>
+                            `
                             : `<div class="cover-fallback">📖</div>`
                     }
                 </div>
 
                 <div class="book-info">
-                    <span class="category">${escapeHTML(book.category)}</span>
+                    <span class="category">
+                        ${escapeHTML(book.category)}
+                    </span>
+
                     <h3>${escapeHTML(book.title)}</h3>
+
                     <p>ผู้เขียน: ${escapeHTML(book.author)}</p>
-                    <span class="status ${borrowed ? "unavailable" : "available"}">
+
+                    <span class="status ${
+                        borrowed ? "unavailable" : "available"
+                    }">
                         ${borrowed ? "ถูกยืมแล้ว" : "ว่าง"}
                     </span>
+
                     <p class="card-link">ดูรายละเอียด →</p>
                 </div>
             </div>
@@ -435,9 +536,16 @@ function renderBooks() {
 
 
 // 15. รายละเอียดหนังสือ
+
 function showBookDetail(bookId) {
-    const book = books.find(item => item.id === bookId);
-    if (!book) return notify("ไม่พบข้อมูลหนังสือ");
+    const book = books.find(item =>
+        String(item.id) === String(bookId)
+    );
+
+    if (!book) {
+        notify("ไม่พบข้อมูลหนังสือ");
+        return;
+    }
 
     const detail = bookDetails[book.title] || {
         publication: "ไม่มีข้อมูล",
@@ -450,42 +558,76 @@ function showBookDetail(bookId) {
     const images = getBookImages(book);
     const container = document.getElementById("bookDetailContent");
 
+    if (!container) return;
+
     container.innerHTML = `
         <div class="detail-gallery">
             <div class="detail-cover">
                 ${
                     images.length
-                        ? `<img id="mainDetailImage" src="${escapeHTML(images[0])}"
-                            alt="ปกหนังสือ ${escapeHTML(book.title)}"
-                            onerror="this.style.display='none';">`
+                        ? `
+                            <img
+                                id="mainDetailImage"
+                                src="${escapeHTML(images[0])}"
+                                alt="ปกหนังสือ ${escapeHTML(book.title)}"
+                                onerror="this.style.display='none';"
+                            >
+                        `
                         : `<div class="cover-fallback">📖</div>`
                 }
             </div>
 
             ${
                 images.length > 1
-                    ? `<div class="detail-thumbnails">
-                        ${images.map((image, index) => `
-                            <img src="${escapeHTML(image)}"
-                                class="detail-thumbnail ${index === 0 ? "active" : ""}"
-                                data-image="${escapeHTML(image)}"
-                                alt="รูปหนังสือ ${index + 1}"
-                                onclick="changeDetailImage(${index})">
-                        `).join("")}
-                    </div>`
+                    ? `
+                        <div class="detail-thumbnails">
+                            ${images.map((image, index) => `
+                                <img
+                                    src="${escapeHTML(image)}"
+                                    class="detail-thumbnail ${
+                                        index === 0 ? "active" : ""
+                                    }"
+                                    data-image="${escapeHTML(image)}"
+                                    alt="รูปหนังสือ ${index + 1}"
+                                    onclick="changeDetailImage(${index})"
+                                >
+                            `).join("")}
+                        </div>
+                    `
                     : ""
             }
         </div>
 
-        <span class="category">${escapeHTML(book.category)}</span>
+        <span class="category">
+            ${escapeHTML(book.category)}
+        </span>
+
         <h2>${escapeHTML(book.title)}</h2>
-        <p class="detail-author">ผู้แต่ง: ${escapeHTML(book.author)}</p>
+
+        <p class="detail-author">
+            ผู้แต่ง: ${escapeHTML(book.author)}
+        </p>
 
         <div class="detail-information">
-            <div><strong>ปีที่เผยแพร่</strong><p>${escapeHTML(detail.publication)}</p></div>
-            <div><strong>สำนักพิมพ์</strong><p>${escapeHTML(detail.publisher)}</p></div>
-            <div><strong>ภาษา</strong><p>${escapeHTML(detail.language)}</p></div>
-            <div><strong>จำนวนหน้า</strong><p>${escapeHTML(detail.pages)}</p></div>
+            <div>
+                <strong>ปีที่เผยแพร่</strong>
+                <p>${escapeHTML(detail.publication)}</p>
+            </div>
+
+            <div>
+                <strong>สำนักพิมพ์</strong>
+                <p>${escapeHTML(detail.publisher)}</p>
+            </div>
+
+            <div>
+                <strong>ภาษา</strong>
+                <p>${escapeHTML(detail.language)}</p>
+            </div>
+
+            <div>
+                <strong>จำนวนหน้า</strong>
+                <p>${escapeHTML(detail.pages)}</p>
+            </div>
         </div>
 
         <div class="detail-summary">
@@ -493,38 +635,47 @@ function showBookDetail(bookId) {
             <p>${escapeHTML(detail.summary)}</p>
         </div>
 
-        <button class="btn-primary full-width" onclick="closeBookDetail()">
+        <button class="btn-primary full-width"
+            onclick="closeBookDetail()">
             กลับไปรายการหนังสือ
         </button>
     `;
 
-    document.getElementById("bookDetailModal").classList.add("show");
+    document.getElementById("bookDetailModal")
+        ?.classList.add("show");
 }
 
 function closeBookDetail() {
-    document.getElementById("bookDetailModal")?.classList.remove("show");
+    document.getElementById("bookDetailModal")
+        ?.classList.remove("show");
 }
 
 
 // 16. แสดงหนังสือที่พร้อมให้ยืม
+
 function renderBorrow() {
     const container = document.getElementById("borrowList");
     if (!container) return;
 
     if (!currentUser) {
-        container.innerHTML = "<p>กรุณาเข้าสู่ระบบเพื่อยืมหนังสือ</p>";
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบเพื่อยืมหนังสือ</p>";
         return;
     }
 
     if (currentUser.role !== "member") {
-        container.innerHTML = "<p>กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก</p>";
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก</p>";
         return;
     }
 
-    const availableBooks = books.filter(book => !isBorrowed(book.id));
+    const availableBooks = books.filter(book =>
+        !isBorrowed(book.id)
+    );
 
     if (!availableBooks.length) {
-        container.innerHTML = "<p>ขณะนี้ไม่มีหนังสือที่พร้อมให้ยืม</p>";
+        container.innerHTML =
+            "<p>ขณะนี้ไม่มีหนังสือที่พร้อมให้ยืม</p>";
         return;
     }
 
@@ -536,20 +687,37 @@ function renderBorrow() {
                 <div class="book-cover">
                     ${
                         cover
-                            ? `<img src="${escapeHTML(cover)}"
-                                alt="ปกหนังสือ ${escapeHTML(book.title)}"
-                                onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                               <div class="cover-fallback" style="display:none;">📖</div>`
+                            ? `
+                                <img
+                                    src="${escapeHTML(cover)}"
+                                    alt="ปกหนังสือ ${escapeHTML(book.title)}"
+                                    onerror="
+                                        this.style.display='none';
+                                        this.nextElementSibling.style.display='flex';
+                                    "
+                                >
+                                <div class="cover-fallback"
+                                    style="display:none;">📖</div>
+                            `
                             : `<div class="cover-fallback">📖</div>`
                     }
                 </div>
+
                 <div class="book-info">
-                    <span class="category">${escapeHTML(book.category)}</span>
+                    <span class="category">
+                        ${escapeHTML(book.category)}
+                    </span>
+
                     <h3>${escapeHTML(book.title)}</h3>
+
                     <p>ผู้เขียน: ${escapeHTML(book.author)}</p>
+
                     <span class="status available">ว่าง</span>
+
                     <button class="btn-primary full-width"
-                        onclick="borrowBook(${book.id})">ยืมหนังสือ</button>
+                        onclick="borrowBook(${Number(book.id)})">
+                        ยืมหนังสือ
+                    </button>
                 </div>
             </div>
         `;
@@ -558,6 +726,7 @@ function renderBorrow() {
 
 
 // 17. ยืมหนังสือผ่าน RPC
+
 async function borrowBook(bookId) {
     if (!requireMember()) return;
 
@@ -569,48 +738,69 @@ async function borrowBook(bookId) {
         if (error) throw error;
 
         await loadAllData();
+
         notify("ยืมหนังสือสำเร็จ");
+
         renderBorrow();
         renderBooks();
+
     } catch (error) {
-        console.error(error);
+        console.error("Borrow Error:", error);
         notify("ยืมหนังสือไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 18. แสดงรายการคืนหนังสือ
+
 function renderReturn() {
     const container = document.getElementById("returnList");
     if (!container) return;
 
-    if (!requireMember()) {
-        container.innerHTML = "<p>กรุณาเข้าสู่ระบบเพื่อดูรายการคืนหนังสือ</p>";
+    if (!currentUser) {
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบเพื่อดูรายการคืนหนังสือ</p>";
         return;
     }
 
-    const myLoans = loans.filter(loan => loan.status === "กำลังยืม");
+    if (currentUser.role !== "member") {
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก</p>";
+        return;
+    }
+
+    const myLoans = loans.filter(loan =>
+        loan.status === "กำลังยืม"
+    );
 
     if (!myLoans.length) {
-        container.innerHTML = "<p>ไม่มีหนังสือที่ต้องคืนในขณะนี้</p>";
+        container.innerHTML =
+            "<p>ไม่มีหนังสือที่ต้องคืนในขณะนี้</p>";
         return;
     }
 
     container.innerHTML = myLoans.map(loan => `
         <div class="list-card">
             <div>
-                <h3>${escapeHTML(loan.book_title || "ไม่พบหนังสือ")}</h3>
+                <h3>
+                    ${escapeHTML(loan.book_title || "ไม่พบหนังสือ")}
+                </h3>
+
                 <p>วันที่ยืม: ${formatDate(loan.borrow_date)}</p>
                 <p>กำหนดคืน: ${formatDate(loan.due_date)}</p>
             </div>
+
             <button class="btn-primary"
-                onclick="returnBook(${loan.id})">คืนหนังสือ</button>
+                onclick="returnBook(${Number(loan.id)})">
+                คืนหนังสือ
+            </button>
         </div>
     `).join("");
 }
 
 
 // 19. คืนหนังสือผ่าน RPC
+
 async function returnBook(loanId) {
     if (!requireMember()) return;
 
@@ -622,28 +812,40 @@ async function returnBook(loanId) {
         if (error) throw error;
 
         await loadAllData();
+
         notify("คืนหนังสือสำเร็จ");
+
         renderReturn();
         renderBooks();
+
     } catch (error) {
-        console.error(error);
+        console.error("Return Error:", error);
         notify("คืนหนังสือไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 20. ประวัติการยืม-คืน
+
 function renderHistory() {
     const container = document.getElementById("historyList");
     if (!container) return;
 
-    if (!requireMember()) {
-        container.innerHTML = "<p>กรุณาเข้าสู่ระบบเพื่อดูประวัติ</p>";
+    if (!currentUser) {
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบเพื่อดูประวัติ</p>";
+        return;
+    }
+
+    if (currentUser.role !== "member") {
+        container.innerHTML =
+            "<p>กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก</p>";
         return;
     }
 
     if (!loans.length) {
-        container.innerHTML = "<p>ยังไม่มีประวัติการยืมหนังสือ</p>";
+        container.innerHTML =
+            "<p>ยังไม่มีประวัติการยืมหนังสือ</p>";
         return;
     }
 
@@ -659,13 +861,18 @@ function renderHistory() {
                         <th>สถานะ</th>
                     </tr>
                 </thead>
+
                 <tbody>
                     ${loans.map(loan => `
                         <tr>
-                            <td>${escapeHTML(loan.book_title || "ไม่พบหนังสือ")}</td>
+                            <td>
+                                ${escapeHTML(loan.book_title || "ไม่พบหนังสือ")}
+                            </td>
+
                             <td>${formatDate(loan.borrow_date)}</td>
                             <td>${formatDate(loan.due_date)}</td>
                             <td>${formatDate(loan.return_date)}</td>
+
                             <td>${escapeHTML(loan.status)}</td>
                         </tr>
                     `).join("")}
@@ -677,6 +884,7 @@ function renderHistory() {
 
 
 // 21. หน้าผู้ดูแลระบบ
+
 function renderAdmin() {
     const container = document.getElementById("adminContent");
     if (!container) return;
@@ -685,7 +893,9 @@ function renderAdmin() {
         container.innerHTML = `
             <div class="form-card">
                 <h2>กรุณาเข้าสู่ระบบผู้ดูแล</h2>
-                <button class="btn-primary" onclick="showPage('login')">
+
+                <button class="btn-primary"
+                    onclick="showPage('login')">
                     เข้าสู่ระบบ
                 </button>
             </div>
@@ -693,8 +903,13 @@ function renderAdmin() {
         return;
     }
 
-    const borrowedLoans = loans.filter(loan => loan.status === "กำลังยืม");
-    const normalMembers = members.filter(member => member.role === "member");
+    const borrowedLoans = loans.filter(loan =>
+        loan.status === "กำลังยืม"
+    );
+
+    const normalMembers = members.filter(member =>
+        member.role === "member"
+    );
 
     container.innerHTML = `
         <div class="admin-stats">
@@ -703,11 +918,13 @@ function renderAdmin() {
                 <h2>${books.length}</h2>
                 <p>หนังสือทั้งหมด</p>
             </div>
+
             <div class="stat-card">
                 <span>👥</span>
                 <h2>${normalMembers.length}</h2>
                 <p>สมาชิกทั้งหมด</p>
             </div>
+
             <div class="stat-card">
                 <span>📖</span>
                 <h2>${borrowedLoans.length}</h2>
@@ -717,16 +934,21 @@ function renderAdmin() {
 
         <div class="admin-panel">
             <h2>เพิ่มหนังสือ</h2>
+
             <form class="admin-form" onsubmit="addBook(event)">
                 <input id="newTitle" required placeholder="ชื่อหนังสือ">
                 <input id="newAuthor" required placeholder="ชื่อผู้เขียน">
                 <input id="newCategory" required placeholder="หมวดหมู่">
-                <button class="btn-primary" type="submit">เพิ่มหนังสือ</button>
+
+                <button class="btn-primary" type="submit">
+                    เพิ่มหนังสือ
+                </button>
             </form>
         </div>
 
         <div class="admin-panel">
             <h2>รายการหนังสือ</h2>
+
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -737,15 +959,19 @@ function renderAdmin() {
                             <th>จัดการ</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         ${books.map(book => `
                             <tr>
                                 <td>${escapeHTML(book.title)}</td>
                                 <td>${escapeHTML(book.author)}</td>
                                 <td>${escapeHTML(book.category)}</td>
+
                                 <td>
                                     <button class="btn-danger"
-                                        onclick="deleteBook(${book.id})">ลบ</button>
+                                        onclick="deleteBook(${Number(book.id)})">
+                                        ลบ
+                                    </button>
                                 </td>
                             </tr>
                         `).join("")}
@@ -756,11 +982,16 @@ function renderAdmin() {
 
         <div class="admin-panel">
             <h2>ข้อมูลสมาชิก</h2>
+
             <div class="table-wrap">
                 <table>
                     <thead>
-                        <tr><th>ชื่อสมาชิก</th><th>อีเมล</th></tr>
+                        <tr>
+                            <th>ชื่อสมาชิก</th>
+                            <th>อีเมล</th>
+                        </tr>
                     </thead>
+
                     <tbody>
                         ${normalMembers.map(member => `
                             <tr>
@@ -775,6 +1006,7 @@ function renderAdmin() {
 
         <div class="admin-panel">
             <h2>รายการหนังสือที่ถูกยืม</h2>
+
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -785,6 +1017,7 @@ function renderAdmin() {
                             <th>กำหนดคืน</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         ${borrowedLoans.map(loan => `
                             <tr>
@@ -803,42 +1036,58 @@ function renderAdmin() {
 
 
 // 22. เพิ่มหนังสือ
+
 async function addBook(event) {
     event.preventDefault();
+
     if (!requireAdmin()) return;
 
-    const title = document.getElementById("newTitle").value.trim();
-    const author = document.getElementById("newAuthor").value.trim();
-    const category = document.getElementById("newCategory").value.trim();
+    const title = document.getElementById("newTitle")
+        .value.trim();
 
-    if (books.some(book => book.title.toLowerCase() === title.toLowerCase())) {
+    const author = document.getElementById("newAuthor")
+        .value.trim();
+
+    const category = document.getElementById("newCategory")
+        .value.trim();
+
+    if (books.some(book =>
+        book.title.toLowerCase() === title.toLowerCase()
+    )) {
         notify("มีหนังสือชื่อนี้อยู่แล้ว");
         return;
     }
 
     try {
-        const { error } = await db.from("books").insert({
-            title,
-            author,
-            category
-        });
+        const { error } = await db
+            .from("books")
+            .insert({
+                title,
+                author,
+                category,
+                image_urls: []
+            });
 
         if (error) throw error;
 
         await loadAllData();
+
         event.target.reset();
 
         notify("เพิ่มหนังสือเรียบร้อยแล้ว");
+
         renderAdmin();
         renderBooks();
+
     } catch (error) {
-        console.error(error);
+        console.error("Add Book Error:", error);
         notify("เพิ่มหนังสือไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 23. ลบหนังสือ
+
 async function deleteBook(bookId) {
     if (!requireAdmin()) return;
 
@@ -847,7 +1096,9 @@ async function deleteBook(bookId) {
         return;
     }
 
-    if (!confirm("ต้องการลบหนังสือเล่มนี้ใช่หรือไม่?")) return;
+    if (!confirm("ต้องการลบหนังสือเล่มนี้ใช่หรือไม่?")) {
+        return;
+    }
 
     try {
         const { error } = await db
@@ -858,43 +1109,74 @@ async function deleteBook(bookId) {
         if (error) throw error;
 
         await loadAllData();
+
         notify("ลบหนังสือเรียบร้อยแล้ว");
+
         renderAdmin();
         renderBooks();
+
     } catch (error) {
-        console.error(error);
+        console.error("Delete Book Error:", error);
         notify("ลบหนังสือไม่สำเร็จ: " + error.message);
     }
 }
 
 
 // 24. เริ่มต้นเว็บไซต์
+
 async function initApp() {
     try {
-        if (!SUPABASE_URL.startsWith("https://") ||
-    !SUPABASE_KEY) {
-    throw new Error("กรุณาตั้งค่า Supabase URL และ Publishable Key ในไฟล์ script.js");
-}
+        if (
+            !SUPABASE_URL.startsWith("https://") ||
+            !SUPABASE_KEY
+        ) {
+            throw new Error(
+                "กรุณาตั้งค่า Supabase URL และ Publishable Key"
+            );
+        }
 
+        // โหลดข้อมูลบัญชี
         await loadCurrentUser();
+
+        // โหลดข้อมูลหนังสือและข้อมูลอื่น ๆ
         await loadAllData();
 
+        // แสดงข้อมูลบนเว็บไซต์
         updateHeader();
         renderBooks();
+
+        if (!currentUser) {
+            console.log(
+                "เว็บไซต์โหลดข้อมูลหนังสือสำเร็จ แต่ยังไม่มีบัญชีสมาชิกที่เข้าสู่ระบบ"
+            );
+        }
+
+        console.log("The Reading Grove เริ่มต้นสำเร็จ");
+        console.log("จำนวนหนังสือ:", books.length);
+
     } catch (error) {
-        console.error("เริ่มต้นเว็บไซต์ไม่สำเร็จ:", error);
+        console.error(
+            "เริ่มต้นเว็บไซต์ไม่สำเร็จ:",
+            error
+        );
 
         const bookList = document.getElementById("bookList");
+
         if (bookList) {
             bookList.innerHTML = `
-                <p>ไม่สามารถโหลดรายการหนังสือได้</p>
+                <p>ไม่สามารถโหลดข้อมูลจากฐานข้อมูลได้</p>
                 <p>${escapeHTML(error.message)}</p>
             `;
         }
 
         updateHeader();
-        notify("เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล");
+
+        notify(
+            "เกิดข้อผิดพลาด: " + error.message
+        );
     }
 }
 
+
+// เริ่มต้นเว็บไซต์
 initApp();
