@@ -1,4 +1,3 @@
-
 // =================================
 // THE READING GROVE - VERCEL
 // =================================
@@ -59,7 +58,7 @@ function getBookImages(book) {
     return images.filter(url =>
         typeof url === "string" &&
         url.trim() !== "" &&
-        url.startsWith("http")
+        (url.startsWith("http") || url.startsWith("data:image/"))
     );
 }
 
@@ -765,6 +764,7 @@ function renderAdmin() {
                 <input id="newTitle" required placeholder="ชื่อหนังสือ">
                 <input id="newAuthor" required placeholder="ชื่อผู้เขียน">
                 <input id="newCategory" required placeholder="หมวดหมู่">
+                <label>รูปปก (ไม่ใส่ก็ได้) <input id="newImage" type="file" accept="image/*"></label>
 
                 <button class="btn-primary" type="submit">
                     เพิ่มหนังสือ
@@ -794,6 +794,10 @@ function renderAdmin() {
                                 <td>${escapeHTML(book.category)}</td>
 
                                 <td>
+                                    <label class="btn-outline">เปลี่ยนรูป
+                                        <input type="file" accept="image/*" hidden
+                                            onchange="changeImage(${Number(book.id)}, this)">
+                                    </label>
                                     <button class="btn-danger"
                                         onclick="deleteBook(${Number(book.id)})">
                                         ลบ
@@ -866,7 +870,14 @@ function renderAdmin() {
 async function addBook(event) {
     event.preventDefault();
     if (!requireAdmin()) return;
-    const ok = await send({ action: "addBook", title: document.getElementById("newTitle").value,
+    let image;
+    try {
+        image = await resizeImage(document.getElementById("newImage").files[0]);
+    } catch (error) {
+        notify(error.message);
+        return;
+    }
+    const ok = await send({ action: "addBook", image, title: document.getElementById("newTitle").value,
         author: document.getElementById("newAuthor").value, category: document.getElementById("newCategory").value }, "เพิ่มหนังสือเรียบร้อยแล้ว");
     if (ok) renderAdmin();
 }
@@ -930,3 +941,35 @@ async function initApp() {
 
 // เริ่มต้นเว็บไซต์
 initApp();
+
+
+// ย่อรูปให้พอดีกรอบปก 2:3 (400x600) โดยไม่ตัดและไม่ยืดรูป
+async function resizeImage(file) {
+    if (!file) return "";
+    const picture = await createImageBitmap(file).catch(() => {
+        throw new Error("เปิดรูปนี้ไม่ได้ กรุณาใช้ JPG หรือ PNG");
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 600;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#f1eee6";
+    context.fillRect(0, 0, 400, 600);
+    const scale = Math.min(400 / picture.width, 600 / picture.height);
+    const width = picture.width * scale;
+    const height = picture.height * scale;
+    context.drawImage(picture, (400 - width) / 2, (600 - height) / 2, width, height);
+    return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+async function changeImage(bookId, input) {
+    if (!requireAdmin()) return;
+    try {
+        const image = await resizeImage(input.files[0]);
+        if (!image) return;
+        const ok = await send({ action: "setImage", bookId, image }, "เปลี่ยนรูปเรียบร้อยแล้ว");
+        if (ok) renderAdmin();
+    } catch (error) {
+        notify(error.message);
+    }
+}
