@@ -131,6 +131,15 @@ export default async function handler(req, res) {
                 WHERE id = ${Number(b.bookId)} RETURNING id`;
             return r.length ? res.json({}) : fail("ไม่พบหนังสือ");
         }
+        if (b.action === "editBook") {
+            const [title, author, category] = [text(b.title), text(b.author), text(b.category)];
+            if (!title || !author || !category) return fail("ข้อมูลไม่ครบ");
+            const same = await sql`SELECT 1 FROM books WHERE title = ${title} AND id <> ${Number(b.bookId)}`;
+            if (same.length) return fail("มีหนังสือชื่อนี้อยู่แล้ว");
+            const r = await sql`UPDATE books SET title = ${title}, author = ${author}, category = ${category}
+                WHERE id = ${Number(b.bookId)} RETURNING id`;
+            return r.length ? res.json({}) : fail("ไม่พบหนังสือ");
+        }
         if (b.action === "addBook") {
             if (!text(b.title) || !text(b.author) || !text(b.category)) return fail("ข้อมูลไม่ครบ");
             const r = await sql`INSERT INTO books (title, author, category, image_urls)
