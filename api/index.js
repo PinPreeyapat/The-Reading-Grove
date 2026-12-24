@@ -120,10 +120,21 @@ export default async function handler(req, res) {
         }
         if (user.role !== "admin") return fail("ไม่มีสิทธิ์ใช้งาน", 403);
 
+        // รับเฉพาะรูป JPEG ที่ย่อแล้ว
+        const image = typeof b.image === "string" && b.image.length < 500000
+            && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.image) ? b.image : null;
+        const images = JSON.stringify(image ? [image] : []);
+        if (b.image && !image) return fail("รูปภาพไม่ถูกต้องหรือใหญ่เกินไป");
+
+        if (b.action === "setImage" && image) {
+            const r = await sql`UPDATE books SET image_urls = ${images}::jsonb
+                WHERE id = ${Number(b.bookId)} RETURNING id`;
+            return r.length ? res.json({}) : fail("ไม่พบหนังสือ");
+        }
         if (b.action === "addBook") {
             if (!text(b.title) || !text(b.author) || !text(b.category)) return fail("ข้อมูลไม่ครบ");
-            const r = await sql`INSERT INTO books (title, author, category)
-                VALUES (${text(b.title)}, ${text(b.author)}, ${text(b.category)})
+            const r = await sql`INSERT INTO books (title, author, category, image_urls)
+                VALUES (${text(b.title)}, ${text(b.author)}, ${text(b.category)}, ${images}::jsonb)
                 ON CONFLICT DO NOTHING RETURNING id`;
             return r.length ? res.json({}) : fail("มีหนังสือชื่อนี้อยู่แล้ว");
         }
