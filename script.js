@@ -1,3 +1,4 @@
+
 // =================================
 // THE READING GROVE - VERCEL
 // =================================
@@ -798,6 +799,10 @@ function renderAdmin() {
                                         <input type="file" accept="image/*" hidden
                                             onchange="changeImage(${Number(book.id)}, this)">
                                     </label>
+                                    <button class="btn-outline"
+                                        onclick="editBook(${Number(book.id)}, this)">
+                                        แก้ไข
+                                    </button>
                                     <button class="btn-danger"
                                         onclick="deleteBook(${Number(book.id)})">
                                         ลบ
@@ -972,4 +977,37 @@ async function changeImage(bookId, input) {
     } catch (error) {
         notify(error.message);
     }
+}
+
+
+// เปลี่ยนแถวในตารางให้เป็นช่องกรอกสำหรับแก้ไข
+function editBook(bookId, button) {
+    const book = books.find(item => Number(item.id) === bookId);
+    if (!book) return;
+    const cells = button.closest("tr").children;
+    ["title", "author", "category"].forEach((field, index) => {
+        const input = document.createElement("input");
+        input.name = field;
+        input.value = book[field];
+        input.maxLength = 200;
+        input.setAttribute("aria-label", field);
+        cells[index].replaceChildren(input);
+    });
+    cells[3].innerHTML = `
+        <button class="btn-primary" onclick="saveBook(${bookId}, this)">บันทึก</button>
+        <button class="btn-outline" onclick="renderAdmin()">ยกเลิก</button>`;
+}
+
+async function saveBook(bookId, button) {
+    if (!requireAdmin()) return;
+    const body = { action: "editBook", bookId };
+    button.closest("tr").querySelectorAll("input[name]").forEach(input => {
+        body[input.name] = input.value.trim();
+    });
+    if (!body.title || !body.author || !body.category) {
+        notify("กรุณากรอกข้อมูลให้ครบ");
+        return;
+    }
+    const ok = await send(body, "แก้ไขข้อมูลเรียบร้อยแล้ว");
+    if (ok) renderAdmin();
 }
