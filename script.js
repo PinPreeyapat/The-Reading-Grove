@@ -4,8 +4,8 @@
 // =================================
 
 // 1. ตั้งค่าการเชื่อมต่อ Supabase
-const SUPABASE_URL = "https://dnistynhagsftyxkkwr.supabase.co";
-const SUPABASE_KEY = "ใส่_PUBLISHABLE_KEY_ของคุณ";
+const SUPABASE_URL = "https://dnistynhagsftyxkxkwr.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_fXwzfsgcg4WK8M-CJ1z8CQ_f35v-ch4";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
