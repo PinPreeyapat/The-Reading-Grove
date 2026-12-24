@@ -1,4 +1,3 @@
-
 // =================================
 // THE READING GROVE - VERCEL
 // =================================
@@ -407,13 +406,7 @@ function showBookDetail(bookId) {
         return;
     }
 
-    const detail = bookDetails[book.title] || {
-        publication: "ไม่มีข้อมูล",
-        publisher: "ไม่มีข้อมูล",
-        language: "ไม่มีข้อมูล",
-        pages: "ไม่มีข้อมูล",
-        summary: "ยังไม่มีเรื่องย่อของหนังสือเล่มนี้"
-    };
+    const detail = getDetail(book);
 
     const images = getBookImages(book);
     const container = document.getElementById("bookDetailContent");
@@ -980,34 +973,76 @@ async function changeImage(bookId, input) {
 }
 
 
-// เปลี่ยนแถวในตารางให้เป็นช่องกรอกสำหรับแก้ไข
-function editBook(bookId, button) {
-    const book = books.find(item => Number(item.id) === bookId);
-    if (!book) return;
-    const cells = button.closest("tr").children;
-    ["title", "author", "category"].forEach((field, index) => {
-        const input = document.createElement("input");
-        input.name = field;
-        input.value = book[field];
-        input.maxLength = 200;
-        input.setAttribute("aria-label", field);
-        cells[index].replaceChildren(input);
-    });
-    cells[3].innerHTML = `
-        <button class="btn-primary" onclick="saveBook(${bookId}, this)">บันทึก</button>
-        <button class="btn-outline" onclick="renderAdmin()">ยกเลิก</button>`;
+// รายละเอียดจากฐานข้อมูลมาก่อน ถ้าไม่มีใช้ข้อมูลเดิมในไฟล์นี้
+function getDetail(book) {
+    return {
+        publication: "ไม่มีข้อมูล",
+        publisher: "ไม่มีข้อมูล",
+        language: "ไม่มีข้อมูล",
+        pages: "ไม่มีข้อมูล",
+        summary: "ยังไม่มีเรื่องย่อของหนังสือเล่มนี้",
+        ...bookDetails[book.title],
+        ...book.detail
+    };
 }
 
-async function saveBook(bookId, button) {
+const editFields = {
+    title: "ชื่อหนังสือ",
+    author: "ผู้แต่ง",
+    category: "หมวดหมู่",
+    publication: "ปีที่เผยแพร่",
+    publisher: "สำนักพิมพ์",
+    language: "ภาษา",
+    pages: "จำนวนหน้า",
+    summary: "เรื่องย่อ / เนื้อหาโดยสรุป"
+};
+
+// เปิดหน้าต่างแก้ไขข้อมูลหนังสือ
+function editBook(bookId) {
     if (!requireAdmin()) return;
+    const book = books.find(item => Number(item.id) === bookId);
+    if (!book) return;
+    const values = { ...book, ...getDetail(book) };
+
+    const inputs = Object.entries(editFields).map(([name, label]) => `
+        <label>${label}</label>
+        ${name === "summary"
+            ? `<textarea name="${name}" rows="6" maxlength="3000"
+                style="width:100%;padding:12px;font:inherit">${escapeHTML(values[name])}</textarea>`
+            : `<input name="${name}" maxlength="200" value="${escapeHTML(values[name])}"
+                ${["title", "author", "category"].includes(name) ? "required" : ""}>`}
+    `).join("");
+
+    document.getElementById("bookDetailContent").innerHTML = `
+        <form class="form-card" onsubmit="saveBook(event, ${bookId})"
+            style="box-shadow:none;border:0;max-width:none;padding:0">
+            <h2>แก้ไขข้อมูลหนังสือ</h2>
+            ${inputs}
+            <label>เปลี่ยนรูปปก (ไม่เลือก = ใช้รูปเดิม)</label>
+            <input name="cover" type="file" accept="image/*">
+            <button class="btn-primary full-width" type="submit">บันทึก</button>
+            <button class="btn-outline full-width" type="button"
+                onclick="closeBookDetail()">ยกเลิก</button>
+        </form>`;
+    document.getElementById("bookDetailModal").classList.add("show");
+}
+
+async function saveBook(event, bookId) {
+    event.preventDefault();
+    if (!requireAdmin()) return;
+    const form = event.target;
     const body = { action: "editBook", bookId };
-    button.closest("tr").querySelectorAll("input[name]").forEach(input => {
-        body[input.name] = input.value.trim();
+    Object.keys(editFields).forEach(name => {
+        body[name] = form.elements[name].value.trim();
     });
-    if (!body.title || !body.author || !body.category) {
-        notify("กรุณากรอกข้อมูลให้ครบ");
+    try {
+        body.image = await resizeImage(form.elements.cover.files[0]);
+    } catch (error) {
+        notify(error.message);
         return;
     }
-    const ok = await send(body, "แก้ไขข้อมูลเรียบร้อยแล้ว");
-    if (ok) renderAdmin();
+    if (await send(body, "แก้ไขข้อมูลเรียบร้อยแล้ว")) {
+        closeBookDetail();
+        renderAdmin();
+    }
 }
