@@ -580,10 +580,47 @@ function renderBorrow() {
 
 // 17. ยืมหนังสือผ่าน RPC
 
-async function borrowBook(bookId) {
+// เปิดหน้าต่างให้เลือกวันยืมและวันคืน
+function borrowBook(bookId) {
     if (!requireMember()) return;
-    await send({ action: "borrow", bookId }, "ยืมหนังสือสำเร็จ");
-    renderBorrow();
+    const book = books.find(item => Number(item.id) === bookId);
+    if (!book) return;
+    const today = thaiDate(0);
+
+    document.getElementById("bookDetailContent").innerHTML = `
+        <form class="form-card" onsubmit="confirmBorrow(event, ${bookId})"
+            style="box-shadow:none;border:0;max-width:none;padding:0">
+            <h2>ยืมหนังสือ</h2>
+            <p>${escapeHTML(book.title)}</p>
+            <label>วันที่เริ่มยืม</label>
+            <input name="start" type="date" required min="${today}" value="${today}"
+                onchange="this.form.elements.due.min = this.value">
+            <label>วันที่คืน (ยืมได้ไม่เกิน 30 วัน)</label>
+            <input name="due" type="date" required min="${today}" value="${thaiDate(7)}">
+            <button class="btn-primary full-width" type="submit">ยืนยันการยืม</button>
+        </form>`;
+    document.getElementById("bookDetailModal").classList.add("show");
+}
+
+// วันที่ตามเวลาไทยในรูปแบบ YYYY-MM-DD
+function thaiDate(addDays) {
+    return new Date(Date.now() + addDays * 864e5)
+        .toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+}
+
+async function confirmBorrow(event, bookId) {
+    event.preventDefault();
+    const { start, due } = event.target.elements;
+    const days = (new Date(due.value) - new Date(start.value)) / 864e5;
+    if (days < 0 || days > 30) {
+        notify("วันคืนต้องไม่ก่อนวันยืม และไม่เกิน 30 วัน");
+        return;
+    }
+    const body = { action: "borrow", bookId, start: start.value, due: due.value };
+    if (await send(body, "ยืมหนังสือสำเร็จ")) {
+        closeBookDetail();
+        renderBorrow();
+    }
 }
 
 
