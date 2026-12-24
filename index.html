@@ -89,6 +89,7 @@
         <h1>รายการหนังสือ</h1>
         <p>ค้นหาหนังสือที่คุณสนใจจากห้องสมุดของเรา</p>
     </div>
+
     <div class="section">
         <div class="search-bar">
             <input id="bookSearch" type="text"
@@ -179,12 +180,6 @@
                 ยังไม่มีบัญชี?
                 <a onclick="showPage('register')">สมัครสมาชิก</a>
             </p>
-
-            <div class="demo-account">
-                <strong>หมายเหตุ</strong>
-                <p>กรุณาสมัครสมาชิกเพื่อสร้างบัญชีเข้าใช้งาน</p>
-                <p>บัญชีผู้ดูแลต้องได้รับสิทธิ์จากผู้ดูแลระบบ</p>
-            </div>
         </div>
     </div>
 </section>
@@ -209,8 +204,9 @@
     <div class="section" id="adminContent">
         <div class="form-card">
             <h2>เข้าสู่ระบบผู้ดูแลก่อนใช้งาน</h2>
-            <button class="btn-primary"
-                onclick="showPage('login')">เข้าสู่ระบบ</button>
+            <button class="btn-primary" onclick="showPage('login')">
+                เข้าสู่ระบบ
+            </button>
         </div>
     </div>
 </section>
@@ -226,8 +222,7 @@
 <div id="bookDetailModal" class="book-detail-modal"
     onclick="if(event.target === this) closeBookDetail()">
     <div class="book-detail-box">
-        <button class="close-detail"
-            onclick="closeBookDetail()">✕</button>
+        <button class="close-detail" onclick="closeBookDetail()">✕</button>
         <div id="bookDetailContent"></div>
     </div>
 </div>
@@ -237,5 +232,6 @@
 <!-- Supabase ต้องโหลดก่อน script.js -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js"></script>
+
 </body>
 </html>
