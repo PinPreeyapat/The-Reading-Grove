@@ -9,9 +9,6 @@
 </head>
 <body>
 
-<!-- =========================
-     ส่วนหัวเว็บไซต์และเมนู
-========================= -->
 <header class="header">
     <a href="#" class="logo" onclick="showPage('home')">
         <span>❧</span> The Reading Grove
@@ -35,9 +32,6 @@
 
 <main>
 
-<!-- =========================
-     หน้า 1 : หน้าแรก (HOME)
-========================= -->
 <section id="home" class="page active">
     <div class="hero">
         <div class="hero-content">
@@ -65,49 +59,36 @@
         </div>
 
         <div class="feature-grid">
-
-            <!-- การ์ดค้นหาหนังสือ -->
-            <div class="feature-card clickable"
-                 onclick="showPage('books')">
+            <div class="feature-card clickable" onclick="showPage('books')">
                 <span>📚</span>
                 <h3>ค้นหาหนังสือ</h3>
                 <p>เลือกดูหนังสือจากรายการที่มีในห้องสมุด</p>
                 <span class="card-link">ดูหนังสือ →</span>
             </div>
 
-            <!-- การ์ดยืมและคืน -->
-            <div class="feature-card clickable"
-                 onclick="showPage('borrow')">
+            <div class="feature-card clickable" onclick="showPage('borrow')">
                 <span>📖</span>
                 <h3>ยืมและคืน</h3>
                 <p>จัดการรายการยืมและคืนหนังสือได้สะดวก</p>
                 <span class="card-link">ยืมหนังสือ →</span>
             </div>
 
-            <!-- การ์ดประวัติการใช้งาน -->
-            <div class="feature-card clickable"
-                 onclick="showPage('history')">
+            <div class="feature-card clickable" onclick="showPage('history')">
                 <span>🌿</span>
                 <h3>ประวัติการใช้งาน</h3>
                 <p>ตรวจสอบประวัติการยืมและคืนหนังสือ</p>
                 <span class="card-link">ดูประวัติ →</span>
             </div>
-
         </div>
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 2 : รายการหนังสือ (BOOKS)
-========================= -->
 <section id="books" class="page">
     <div class="page-banner">
         <p class="eyebrow">BOOK COLLECTION</p>
         <h1>รายการหนังสือ</h1>
         <p>ค้นหาหนังสือที่คุณสนใจจากห้องสมุดของเรา</p>
     </div>
-
     <div class="section">
         <div class="search-bar">
             <input id="bookSearch" type="text"
@@ -118,42 +99,28 @@
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 3 : ยืมหนังสือ (BORROW)
-========================= -->
 <section id="borrow" class="page">
     <div class="page-banner">
         <p class="eyebrow">BORROW BOOKS</p>
         <h1>ยืมหนังสือ</h1>
         <p>เลือกหนังสือที่ต้องการยืมจากรายการหนังสือที่ว่าง</p>
     </div>
-
     <div class="section">
         <div id="borrowList" class="book-grid"></div>
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 4 : คืนหนังสือ (RETURN)
-========================= -->
 <section id="return" class="page">
     <div class="page-banner">
         <p class="eyebrow">RETURN BOOKS</p>
         <h1>คืนหนังสือ</h1>
         <p>ตรวจสอบรายการหนังสือที่คุณกำลังยืมอยู่</p>
     </div>
-
     <div class="section">
         <div id="returnList"></div>
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 5 : สมัครสมาชิก (REGISTER)
-========================= -->
 <section id="register" class="page">
     <div class="form-section">
         <div class="form-card">
@@ -187,10 +154,6 @@
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 6 : เข้าสู่ระบบ (LOGIN)
-========================= -->
 <section id="login" class="page">
     <div class="form-section">
         <div class="form-card">
@@ -218,41 +181,31 @@
             </p>
 
             <div class="demo-account">
-                <strong>บัญชีทดลอง</strong>
-                <p>สมาชิก: member@grove.local / read123</p>
-                <p>ผู้ดูแล: admin@grove.local / admin123</p>
+                <strong>หมายเหตุ</strong>
+                <p>กรุณาสมัครสมาชิกเพื่อสร้างบัญชีเข้าใช้งาน</p>
+                <p>บัญชีผู้ดูแลต้องได้รับสิทธิ์จากผู้ดูแลระบบ</p>
             </div>
         </div>
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 7 : ประวัติการยืม-คืน (HISTORY)
-========================= -->
 <section id="history" class="page">
     <div class="page-banner">
         <p class="eyebrow">BORROWING HISTORY</p>
         <h1>ประวัติการยืม–คืน</h1>
         <p>รายการหนังสือที่คุณเคยยืมและคืน</p>
     </div>
-
     <div class="section">
         <div id="historyList"></div>
     </div>
 </section>
 
-
-<!-- =========================
-     หน้า 8 : ผู้ดูแลระบบ (ADMIN)
-========================= -->
 <section id="admin" class="page">
     <div class="page-banner">
         <p class="eyebrow">ADMINISTRATION</p>
         <h1>ผู้ดูแลระบบ</h1>
         <p>จัดการข้อมูลหนังสือ สมาชิก และรายการยืมหนังสือ</p>
     </div>
-
     <div class="section" id="adminContent">
         <div class="form-card">
             <h2>เข้าสู่ระบบผู้ดูแลก่อนใช้งาน</h2>
@@ -264,36 +217,25 @@
 
 </main>
 
-<!-- =========================
-     ส่วนท้ายเว็บไซต์ (FOOTER)
-========================= -->
 <footer class="footer">
     <h2>The Reading Grove</h2>
     <p>A little place for stories, knowledge and imagination.</p>
     <small>© 2026 The Reading Grove — Online Library</small>
 </footer>
 
-
-<!-- =========================
-     หน้าต่างรายละเอียดหนังสือ
-========================= -->
 <div id="bookDetailModal" class="book-detail-modal"
     onclick="if(event.target === this) closeBookDetail()">
-
     <div class="book-detail-box">
         <button class="close-detail"
             onclick="closeBookDetail()">✕</button>
-
         <div id="bookDetailContent"></div>
     </div>
 </div>
 
-
-<!-- =========================
-     ส่วนแจ้งเตือนและไฟล์ JavaScript
-========================= -->
 <div id="toast" class="toast"></div>
 
+<!-- Supabase ต้องโหลดก่อน script.js -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js"></script>
 </body>
 </html>
