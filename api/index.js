@@ -41,6 +41,7 @@ async function setup() {
         user_id INT NOT NULL, borrowed_at TIMESTAMPTZ DEFAULT now(), returned_at TIMESTAMPTZ)`;
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS one_loan ON loans (book_id) WHERE returned_at IS NULL`;
     await sql`ALTER TABLE books ADD COLUMN IF NOT EXISTS image_urls JSONB NOT NULL DEFAULT '[]'`;
+    await sql`ALTER TABLE books ADD COLUMN IF NOT EXISTS detail JSONB NOT NULL DEFAULT '{}'`;
     await importBooks();
     const [{ n }] = await sql`SELECT count(*)::int AS n FROM users`;
     if (n) return;
@@ -136,7 +137,14 @@ export default async function handler(req, res) {
             if (!title || !author || !category) return fail("ข้อมูลไม่ครบ");
             const same = await sql`SELECT 1 FROM books WHERE title = ${title} AND id <> ${Number(b.bookId)}`;
             if (same.length) return fail("มีหนังสือชื่อนี้อยู่แล้ว");
-            const r = await sql`UPDATE books SET title = ${title}, author = ${author}, category = ${category}
+            const detail = {};
+            for (const key of ["publication", "publisher", "language", "pages", "summary"]) {
+                const value = String(b[key] ?? "").trim().slice(0, 3000);
+                if (value) detail[key] = value;
+            }
+            const r = await sql`UPDATE books SET title = ${title}, author = ${author}, category = ${category},
+                detail = ${JSON.stringify(detail)}::jsonb,
+                image_urls = CASE WHEN ${!!image} THEN ${images}::jsonb ELSE image_urls END
                 WHERE id = ${Number(b.bookId)} RETURNING id`;
             return r.length ? res.json({}) : fail("ไม่พบหนังสือ");
         }
