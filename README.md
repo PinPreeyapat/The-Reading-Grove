@@ -15,7 +15,8 @@ The Reading Grove เป็นเว็บไซต์ที่พัฒนา�
 - HTML : ใช้สร้างโครงสร้างเว็บไซต์
 - CSS : ใช้ตกแต่งและจัดรูปแบบเว็บไซต์
 - JavaScript : ใช้ควบคุมการทำงานของระบบ
-- LocalStorage : ใช้จัดเก็บข้อมูลเบื้องต้นในเบราว์เซอร์
+- Vercel Functions : API (โฟลเดอร์ api)
+- Neon Postgres : ฐานข้อมูล (ตัวแปร DATABASE_URL, SESSION_SECRET, ADMIN_PASSWORD)
 
 ## ฟังก์ชันการทำงาน
 

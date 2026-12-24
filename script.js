@@ -1,15 +1,42 @@
 
 // =================================
-// THE READING GROVE - SUPABASE
+// THE READING GROVE - VERCEL
 // =================================
 
 
 // 1. ตั้งค่าการเชื่อมต่อ Supabase
-const SUPABASE_URL = "https://dnistynhagsftyxkxkwr.supabase.co";
-const SUPABASE_KEY = "sb_publishable_fXwzfsgcg4WK8M-CJ1z8CQ_f35v-ch4";
+async function api(body) {
+    const token = localStorage.getItem("groveToken");
+    const res = await fetch("/api", {
+        method: body ? "POST" : "GET",
+        headers: {
+            "Content-Type": "application/json",
+            ...(token && { Authorization: "Bearer " + token })
+        },
+        body: body && JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || (!body && !data.books)) {
+        throw new Error(data.error || "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+    }
+    return data;
+}
 
-const { createClient } = supabase;
-const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+// ส่งคำสั่ง โหลดข้อมูลใหม่ แล้วแจ้งผล
+async function send(body, message) {
+    try {
+        const data = await api(body);
+        if (data.token) localStorage.setItem("groveToken", data.token);
+        await loadAllData();
+        updateHeader();
+        renderBooks();
+        notify(message);
+        return true;
+    } catch (error) {
+        notify(error.message);
+        return false;
+    }
+}
 
 
 // 2. ข้อมูลที่ใช้ในเว็บไซต์
@@ -153,100 +180,16 @@ function isBorrowed(bookId) {
 
 // 6. โหลดข้อมูลผู้ใช้ที่เข้าสู่ระบบ
 
-async function loadCurrentUser() {
-    const {
-        data: { user },
-        error
-    } = await db.auth.getUser();
-
-    if (error) throw error;
-
-    if (!user) {
-        currentUser = null;
-        return;
-    }
-
-    const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id, full_name, email, role")
-        .eq("id", user.id)
-        .maybeSingle();
-
-    if (profileError) throw profileError;
-
-    // กรณีบัญชี Authentication ไม่มีข้อมูลใน profiles
-    if (!profile) {
-        currentUser = null;
-
-        console.warn(
-            "ไม่พบข้อมูลสมาชิกในตาราง profiles:",
-            user.id
-        );
-
-        return;
-    }
-
-    currentUser = {
-        id: profile.id,
-        name: profile.full_name,
-        email: profile.email,
-        role: profile.role
-    };
-}
 
 
 // 7. โหลดข้อมูลจาก Supabase
 
 async function loadAllData() {
-
-    // โหลดข้อมูลหนังสือและรูปภาพ
-    const { data: bookData, error: bookError } = await db
-        .from("books")
-        .select("id, title, author, category, image_urls")
-        .order("id", { ascending: true });
-
-    if (bookError) throw bookError;
-
-    books = bookData || [];
-
-
-    // โหลดรายการยืม-คืน
-    if (currentUser) {
-        let loanQuery = db
-            .from("loans")
-            .select("*")
-            .order("created_at", { ascending: false });
-
-        if (currentUser.role !== "admin") {
-            loanQuery = loanQuery.eq("member_id", currentUser.id);
-        }
-
-        const { data: loanData, error: loanError } =
-            await loanQuery;
-
-        if (loanError) throw loanError;
-
-        loans = loanData || [];
-
-    } else {
-        loans = [];
-    }
-
-
-    // โหลดสมาชิกเฉพาะผู้ดูแลระบบ
-    if (currentUser?.role === "admin") {
-        const { data: memberData, error: memberError } = await db
-            .from("profiles")
-            .select("id, full_name, email, role")
-            .order("created_at", { ascending: false });
-
-        if (memberError) throw memberError;
-
-        members = memberData || [];
-
-    } else {
-        members = [];
-    }
+    const data = await api();
+    books = data.books;
+    loans = data.loans;
+    members = data.members;
+    currentUser = data.user;
 }
 
 
@@ -343,49 +286,10 @@ function requireAdmin() {
 
 async function registerMember(event) {
     event.preventDefault();
-
-    const name = document.getElementById("regName").value.trim();
-    const email = document.getElementById("regEmail")
-        .value.trim().toLowerCase();
-    const password = document.getElementById("regPassword").value;
-
-    if (!name || !email || !password) {
-        notify("กรุณากรอกข้อมูลให้ครบ");
-        return;
-    }
-
-    try {
-        const { data, error } = await db.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    full_name: name
-                }
-            }
-        });
-
-        if (error) throw error;
-
-        event.target.reset();
-
-        if (data.session) {
-            await loadCurrentUser();
-            await loadAllData();
-
-            updateHeader();
-            notify("สมัครสมาชิกสำเร็จ");
-            showPage("home");
-
-        } else {
-            notify("สมัครสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี");
-            showPage("login");
-        }
-
-    } catch (error) {
-        console.error("Register Error:", error);
-        notify("สมัครสมาชิกไม่สำเร็จ: " + error.message);
-    }
+    const form = event.target;
+    const ok = await send({ action: "register", name: document.getElementById("regName").value,
+        email: document.getElementById("regEmail").value, password: document.getElementById("regPassword").value }, "สมัครสมาชิกสำเร็จ");
+    if (ok) { form.reset(); showPage("login"); }
 }
 
 
@@ -393,41 +297,12 @@ async function registerMember(event) {
 
 async function loginMember(event) {
     event.preventDefault();
-
-    const email = document.getElementById("loginEmail")
-        .value.trim().toLowerCase();
-    const password = document.getElementById("loginPassword").value;
-
-    try {
-        const { error } = await db.auth.signInWithPassword({
-            email,
-            password
-        });
-
-        if (error) throw error;
-
-        await loadCurrentUser();
-
-        if (!currentUser) {
-            throw new Error(
-                "ไม่พบข้อมูลบัญชีในตาราง profiles กรุณาตรวจสอบข้อมูลสมาชิกใน Supabase"
-            );
-        }
-
-        await loadAllData();
-
-        event.target.reset();
-        updateHeader();
-
-        notify("เข้าสู่ระบบสำเร็จ");
-
-        showPage(
-            currentUser.role === "admin" ? "admin" : "home"
-        );
-
-    } catch (error) {
-        console.error("Login Error:", error);
-        notify("เข้าสู่ระบบไม่สำเร็จ: " + error.message);
+    const form = event.target;
+    const ok = await send({ action: "login", email: document.getElementById("loginEmail").value,
+        password: document.getElementById("loginPassword").value }, "เข้าสู่ระบบสำเร็จ");
+    if (ok) {
+        form.reset();
+        showPage(currentUser.role === "admin" ? "admin" : "home");
     }
 }
 
@@ -435,28 +310,13 @@ async function loginMember(event) {
 // 13. ออกจากระบบ
 
 async function logout() {
-    try {
-        const { error } = await db.auth.signOut();
-
-        if (error) throw error;
-
-        currentUser = null;
-        books = [];
-        loans = [];
-        members = [];
-
-        await loadAllData();
-
-        updateHeader();
-        notify("ออกจากระบบแล้ว");
-
-        showPage("home");
-        renderBooks();
-
-    } catch (error) {
-        console.error("Logout Error:", error);
-        notify("ออกจากระบบไม่สำเร็จ: " + error.message);
-    }
+    localStorage.removeItem("groveToken");
+    currentUser = null;
+    loans = [];
+    members = [];
+    showPage("home");
+    notify("ออกจากระบบแล้ว");
+    await loadAllData().catch(error => notify(error.message));
 }
 
 
@@ -729,25 +589,8 @@ function renderBorrow() {
 
 async function borrowBook(bookId) {
     if (!requireMember()) return;
-
-    try {
-        const { error } = await db.rpc("borrow_book", {
-            p_book_id: bookId
-        });
-
-        if (error) throw error;
-
-        await loadAllData();
-
-        notify("ยืมหนังสือสำเร็จ");
-
-        renderBorrow();
-        renderBooks();
-
-    } catch (error) {
-        console.error("Borrow Error:", error);
-        notify("ยืมหนังสือไม่สำเร็จ: " + error.message);
-    }
+    await send({ action: "borrow", bookId }, "ยืมหนังสือสำเร็จ");
+    renderBorrow();
 }
 
 
@@ -803,25 +646,8 @@ function renderReturn() {
 
 async function returnBook(loanId) {
     if (!requireMember()) return;
-
-    try {
-        const { error } = await db.rpc("return_book", {
-            p_loan_id: loanId
-        });
-
-        if (error) throw error;
-
-        await loadAllData();
-
-        notify("คืนหนังสือสำเร็จ");
-
-        renderReturn();
-        renderBooks();
-
-    } catch (error) {
-        console.error("Return Error:", error);
-        notify("คืนหนังสือไม่สำเร็จ: " + error.message);
-    }
+    await send({ action: "return", loanId }, "คืนหนังสือสำเร็จ");
+    renderReturn();
 }
 
 
@@ -1039,50 +865,10 @@ function renderAdmin() {
 
 async function addBook(event) {
     event.preventDefault();
-
     if (!requireAdmin()) return;
-
-    const title = document.getElementById("newTitle")
-        .value.trim();
-
-    const author = document.getElementById("newAuthor")
-        .value.trim();
-
-    const category = document.getElementById("newCategory")
-        .value.trim();
-
-    if (books.some(book =>
-        book.title.toLowerCase() === title.toLowerCase()
-    )) {
-        notify("มีหนังสือชื่อนี้อยู่แล้ว");
-        return;
-    }
-
-    try {
-        const { error } = await db
-            .from("books")
-            .insert({
-                title,
-                author,
-                category,
-                image_urls: []
-            });
-
-        if (error) throw error;
-
-        await loadAllData();
-
-        event.target.reset();
-
-        notify("เพิ่มหนังสือเรียบร้อยแล้ว");
-
-        renderAdmin();
-        renderBooks();
-
-    } catch (error) {
-        console.error("Add Book Error:", error);
-        notify("เพิ่มหนังสือไม่สำเร็จ: " + error.message);
-    }
+    const ok = await send({ action: "addBook", title: document.getElementById("newTitle").value,
+        author: document.getElementById("newAuthor").value, category: document.getElementById("newCategory").value }, "เพิ่มหนังสือเรียบร้อยแล้ว");
+    if (ok) renderAdmin();
 }
 
 
@@ -1090,35 +876,9 @@ async function addBook(event) {
 
 async function deleteBook(bookId) {
     if (!requireAdmin()) return;
-
-    if (isBorrowed(bookId)) {
-        notify("ไม่สามารถลบหนังสือที่กำลังถูกยืม");
-        return;
-    }
-
-    if (!confirm("ต้องการลบหนังสือเล่มนี้ใช่หรือไม่?")) {
-        return;
-    }
-
-    try {
-        const { error } = await db
-            .from("books")
-            .delete()
-            .eq("id", bookId);
-
-        if (error) throw error;
-
-        await loadAllData();
-
-        notify("ลบหนังสือเรียบร้อยแล้ว");
-
-        renderAdmin();
-        renderBooks();
-
-    } catch (error) {
-        console.error("Delete Book Error:", error);
-        notify("ลบหนังสือไม่สำเร็จ: " + error.message);
-    }
+    if (!confirm("ต้องการลบหนังสือเล่มนี้ใช่หรือไม่?")) return;
+    await send({ action: "deleteBook", bookId }, "ลบหนังสือเรียบร้อยแล้ว");
+    renderAdmin();
 }
 
 
@@ -1126,17 +886,7 @@ async function deleteBook(bookId) {
 
 async function initApp() {
     try {
-        if (
-            !SUPABASE_URL.startsWith("https://") ||
-            !SUPABASE_KEY
-        ) {
-            throw new Error(
-                "กรุณาตั้งค่า Supabase URL และ Publishable Key"
-            );
-        }
 
-        // โหลดข้อมูลบัญชี
-        await loadCurrentUser();
 
         // โหลดข้อมูลหนังสือและข้อมูลอื่น ๆ
         await loadAllData();
